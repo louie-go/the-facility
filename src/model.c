@@ -1,5 +1,6 @@
 #include "model.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "cglm/cglm.h"
@@ -10,5 +11,5 @@
 
 void model_load(const char *path, uint32_t instances, model_t *model);
 void model_apply_transforms(uint32_t transforms_count, mat4 *transforms, model_t *model);
-void model_draw(const model_t *model, uint32_t instances, sg_sampler sampler);
+void model_draw(const model_t *model, sg_sampler sampler);
 void model_destroy(const model_t *model);

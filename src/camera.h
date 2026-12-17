@@ -19,5 +19,5 @@ void perspective_camera_input(
   const sapp_event *event, perspective_camera_t *camera);
 void perspective_camera_update(
   float delta_time, perspective_camera_t *camera);
-void perspective_camera_perspective(
+void perspective_camera_matrix(
   float fov_rad, float aspect_ratio, const perspective_camera_t *camera, mat4 *matrix);
