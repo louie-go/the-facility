@@ -1,3 +1,5 @@
+#include <stdio.h>
+
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
@@ -31,6 +33,12 @@ void init_cb(void) {
 }
 
 void frame_cb(void) {
+  char title[128];
+  snprintf(title, sizeof(title),
+    "%s (%.2f ms)",
+    TITLE_NAME, 1000.0f*sapp_frame_duration());
+
+  sapp_set_window_title(title);
 }
 
 void cleanup_cb(void) {
