@@ -5,14 +5,13 @@ cmake_minimum_required(VERSION 3.22)
 ########################
 project(the-facility LANGUAGES C CXX)
 set(CMAKE_C_STANDARD 11)
-set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
 
 ########################
 #     DEPENDENCIES     #
 ########################
 set(EXTERNAL_DIR "${PROJECT_SOURCE_DIR}/external")
 add_subdirectory(${EXTERNAL_DIR}/cglm EXCLUDE_FROM_ALL)
-add_subdirectory(${EXTERNAL_DIR}/assimp EXCLUDE_FROM_ALL)
 
 ########################
 #  EXECUTABLE TARGET   #
@@ -33,9 +32,7 @@ else()
     external/stb.c)
 endif()
 
-target_link_libraries(the-facility PRIVATE cglm_headers assimp)
-target_compile_definitions(the-facility PRIVATE
-  BASE_DIR="${PROJECT_SOURCE_DIR}/")
+target_link_libraries(the-facility PRIVATE cglm_headers)
 
 ########################
 #PLATFORM DEPENDENCIES#
@@ -134,3 +131,9 @@ target_include_directories(the-facility PRIVATE
 #    LINKER OPTIONS    #
 ########################
 set_target_properties(the-facility PROPERTIES LINKER_LANGUAGE C)
+
+########################
+#   COMPILER OPTIONS   #
+########################
+target_compile_definitions(the-facility PRIVATE
+  BASE_DIR="${PROJECT_SOURCE_DIR}/")
