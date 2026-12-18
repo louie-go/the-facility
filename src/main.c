@@ -35,7 +35,7 @@ void init_cb(void) {
 void frame_cb(void) {
   char title[128];
   snprintf(title, sizeof(title),
-    "%s (%.2f ms)",
+    "%s (%.3f ms)",
     TITLE_NAME, 1000.0f*sapp_frame_duration());
 
   sapp_set_window_title(title);
