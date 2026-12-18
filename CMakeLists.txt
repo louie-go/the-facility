@@ -33,7 +33,7 @@ else()
     external/stb.c)
 endif()
 
-target_link_libraries(the-facility PRIVATE cglm_headers assetkit::assetkit)
+target_link_libraries(the-facility PRIVATE cglm_headers assetkit)
 target_compile_definitions(the-facility PRIVATE
   BASE_DIR="${PROJECT_SOURCE_DIR}/")
 
