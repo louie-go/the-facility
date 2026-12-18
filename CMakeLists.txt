@@ -12,6 +12,7 @@ set(CMAKE_CXX_STANDARD 17)
 ########################
 set(EXTERNAL_DIR "${PROJECT_SOURCE_DIR}/external")
 add_subdirectory(${EXTERNAL_DIR}/cglm EXCLUDE_FROM_ALL)
+add_subdirectory(${EXTERNAL_DIR}/assetkit EXCLUDE_FROM_ALL)
 
 ########################
 #  EXECUTABLE TARGET   #
@@ -21,24 +22,27 @@ file(GLOB SRC_FILES CONFIGURE_DEPENDS
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   add_executable(the-facility WIN32
     ${SRC_FILES}
-    external/sokol.c
-    external/stb.c)
+    ${EXTERNAL_DIR}/mikktspace/mikktspace.c
+    ${EXTERNAL_DIR}/sokol.c
+    ${EXTERNAL_DIR}/stb.c)
   set_property(DIRECTORY ${PROJECT_SOURCE_DIR}
     PROPERTY VS_STARTUP_PROJECT the-facility)
 else()
   add_executable(the-facility
     ${SRC_FILES}
-    external/sokol.c
-    external/stb.c)
+    ${EXTERNAL_DIR}/mikktspace/mikktspace.c
+    ${EXTERNAL_DIR}/sokol.c
+    ${EXTERNAL_DIR}/stb.c)
 endif()
 
 target_link_libraries(the-facility PRIVATE cglm_headers)
+target_link_libraries(the-facility PRIVATE assetkit)
 
 ########################
 #PLATFORM DEPENDENCIES#
 ########################
 if(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
-  set_source_files_properties(external/sokol.c
+  set_source_files_properties(${EXTERNAL_DIR}/sokol.c
     PROPERTIES COMPILE_FLAGS "-x objective-c")
   target_link_libraries(the-facility PRIVATE
     "-framework QuartzCore"
@@ -62,6 +66,7 @@ endif()
 ########################
 target_include_directories(the-facility PRIVATE
   "${EXTERNAL_DIR}/cimgui"
+  "${EXTERNAL_DIR}/mikktspace"
   "${EXTERNAL_DIR}/sokol"
   "${EXTERNAL_DIR}/stb")
 

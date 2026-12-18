@@ -10,3 +10,9 @@
 [submodule "external/stb"]
 	path = external/stb
 	url = https://github.com/nothings/stb.git
+[submodule "external/assetkit"]
+	path = external/assetkit
+	url = https://github.com/recp/assetkit.git
+[submodule "external/mikktspace"]
+	path = external/mikktspace
+	url = https://github.com/mmikk/mikktspace.git
