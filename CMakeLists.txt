@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.13)
+cmake_minimum_required(VERSION 3.22)
 
 ########################
 #       PROJECT        #
@@ -12,7 +12,7 @@ set(CMAKE_CXX_STANDARD 11)
 ########################
 set(EXTERNAL_DIR "${PROJECT_SOURCE_DIR}/external")
 add_subdirectory(${EXTERNAL_DIR}/cglm EXCLUDE_FROM_ALL)
-add_subdirectory(${EXTERNAL_DIR}/assetkit EXCLUDE_FROM_ALL)
+add_subdirectory(${EXTERNAL_DIR}/assimp EXCLUDE_FROM_ALL)
 
 ########################
 #  EXECUTABLE TARGET   #
@@ -33,7 +33,7 @@ else()
     external/stb.c)
 endif()
 
-target_link_libraries(the-facility PRIVATE cglm_headers assetkit)
+target_link_libraries(the-facility PRIVATE cglm_headers assimp)
 target_compile_definitions(the-facility PRIVATE
   BASE_DIR="${PROJECT_SOURCE_DIR}/")
 
