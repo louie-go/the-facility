@@ -1,7 +1,6 @@
 #pragma once
 
 #include "cglm/cglm.h"
-#include "cgltf.h"
 #include "sokol_gfx.h"
 
 typedef struct {

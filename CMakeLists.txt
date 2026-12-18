@@ -12,6 +12,7 @@ set(CMAKE_CXX_STANDARD 11)
 ########################
 set(EXTERNAL_DIR "${PROJECT_SOURCE_DIR}/external")
 add_subdirectory(${EXTERNAL_DIR}/cglm EXCLUDE_FROM_ALL)
+add_subdirectory(${EXTERNAL_DIR}/assetkit EXCLUDE_FROM_ALL)
 
 ########################
 #  EXECUTABLE TARGET   #
@@ -21,7 +22,6 @@ file(GLOB SRC_FILES CONFIGURE_DEPENDS
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   add_executable(the-facility WIN32
     ${SRC_FILES}
-    external/cgltf.c
     external/sokol.c
     external/stb.c)
   set_property(DIRECTORY ${PROJECT_SOURCE_DIR}
@@ -29,12 +29,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
 else()
   add_executable(the-facility
     ${SRC_FILES}
-    external/cgltf.c
     external/sokol.c
     external/stb.c)
 endif()
 
-target_link_libraries(the-facility PRIVATE cglm_headers)
+target_link_libraries(the-facility PRIVATE cglm_headers assetkit)
 target_compile_definitions(the-facility PRIVATE
   BASE_DIR="${PROJECT_SOURCE_DIR}/")
 
@@ -65,7 +64,6 @@ endif()
 #   EXTERNAL HEADERS   #
 ########################
 target_include_directories(the-facility PRIVATE
-  "${EXTERNAL_DIR}/cgltf"
   "${EXTERNAL_DIR}/cimgui"
   "${EXTERNAL_DIR}/sokol"
   "${EXTERNAL_DIR}/stb")
