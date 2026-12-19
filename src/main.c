@@ -7,6 +7,7 @@
 #include "sokol_log.h"
 
 #include "camera.h"
+#include "model.h"
 
 #include "geometry.glsl.h"
 
@@ -14,8 +15,8 @@
 #define CAMERA_FOV_DEG 90
 #define CAMERA_NEAR 0.1f
 #define CAMERA_FAR 1000.0f
-#define CAMERA_SPEED 5.0f
-#define CAMERA_SENSITIVITY 10.0f
+#define CAMERA_SPEED 500.0f
+#define CAMERA_SENSITIVITY 0.01f
 #define CAMERA_PITCH_LIMIT GLM_PI_2
 
 void init_cb(void);
@@ -26,6 +27,10 @@ sapp_desc sokol_main(int argc, char **argv);
 
 struct {
   perspective_camera_t camera;
+  model_t model;
+
+  sg_pipeline pipeline;
+  sg_shader shader;
 } state = {0};
 
 void init_cb(void) {
@@ -34,6 +39,10 @@ void init_cb(void) {
     .logger.func = slog_func,
   });
 
+  cgltf_options options = {0};
+  model_load(BASE_DIR "assets/Sponza/glTF/Sponza.gltf", &options, &state.model);
+
+  glm_vec3_copy((vec3){0.0f, 3.0f, 0.0f}, state.camera.position);
   state.camera.near = CAMERA_NEAR;
   state.camera.far = CAMERA_FAR;
   state.camera.aspect_ratio = (float)sapp_width()/sapp_height();
@@ -41,11 +50,55 @@ void init_cb(void) {
   state.camera.speed = CAMERA_SPEED;
   state.camera.sensitivity = CAMERA_SENSITIVITY;
   state.camera.pitch_limit = CAMERA_PITCH_LIMIT;
+
+  sapp_lock_mouse(true);
+
+  state.shader = sg_make_shader(
+    geometry_shader_desc(sg_query_backend()));
+  state.pipeline = sg_make_pipeline(&(sg_pipeline_desc){
+    .shader = state.shader,
+    .primitive_type = SG_PRIMITIVETYPE_TRIANGLES,
+    .index_type = SG_INDEXTYPE_UINT32,
+    .face_winding = SG_FACEWINDING_CCW,
+    .cull_mode = SG_CULLMODE_BACK,
+    .layout = {
+      .buffers[0] = { .stride = sizeof(vertex_t) },
+      .attrs[ATTR_geometry_in_position] = {
+        .buffer_index = 0,
+        .offset = offsetof(vertex_t, position),
+        .format = SG_VERTEXFORMAT_FLOAT3,
+      },
+      .attrs[ATTR_geometry_in_normal] = {
+        .buffer_index = 0,
+        .offset = offsetof(vertex_t, normal),
+        .format = SG_VERTEXFORMAT_FLOAT3,
+      },
+      .attrs[ATTR_geometry_in_texcoord] = {
+        .buffer_index = 0,
+        .offset = offsetof(vertex_t, texcoord),
+        .format = SG_VERTEXFORMAT_FLOAT2,
+      },
+    },
+    .depth = {
+      .write_enabled = true,
+      .compare = SG_COMPAREFUNC_LESS_EQUAL,
+    },
+  });
 }
 
 void frame_cb(void) {
   double delta_time = sapp_frame_duration();
   perspective_camera_update((float)delta_time, &state.camera);
+
+  sg_begin_pass(&(sg_pass){ .swapchain = sglue_swapchain() });
+  sg_apply_pipeline(state.pipeline);
+  struct { mat4 camera; } geometry_params = {0};
+  perspective_camera_matrix(&state.camera, &geometry_params.camera);
+  sg_apply_uniforms(
+    UB_geometry_params, &SG_RANGE(geometry_params));
+  model_draw(&state.model);
+  sg_end_pass();
+  sg_commit();
 
   char title[128];
   snprintf(title, sizeof(title),

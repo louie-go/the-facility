@@ -2,29 +2,39 @@
 
 #include <math.h>
 #include <stdbool.h>
+#include <string.h>
 
 #include "cglm/cglm.h"
 #include "sokol_app.h"
 
 void perspective_camera_input(const sapp_event *event, perspective_camera_t *camera) {
-  if (event->type == SAPP_EVENTTYPE_MOUSE_MOVE) {
-    camera->mouse_dx = event->mouse_dx;
-    camera->mouse_dy = event->mouse_dy;
-  }
-
   if (event->type == SAPP_EVENTTYPE_KEY_DOWN)
     camera->keys_pressed[event->key_code] = true;
   if (event->type == SAPP_EVENTTYPE_KEY_UP)
     camera->keys_pressed[event->key_code] = false;
 
+  if (event->type == SAPP_EVENTTYPE_MOUSE_MOVE && sapp_mouse_locked()) {
+    camera->mouse_dx = event->mouse_dx;
+    camera->mouse_dy = event->mouse_dy;
+  }
+
   if (event->type == SAPP_EVENTTYPE_RESIZED)
     camera->aspect_ratio = (float)sapp_width()/sapp_height();
+
+  if (event->type == SAPP_EVENTTYPE_UNFOCUSED) {
+    // NOTE: Sets all key presses to false
+    memset(camera->keys_pressed, 0,
+      sizeof(camera->keys_pressed));
+    camera->mouse_dx = 0.0f;
+    camera->mouse_dy = 0.0f;
+  }
 }
 
 void perspective_camera_update(float delta_time, perspective_camera_t *camera) {
   camera->yaw += camera->sensitivity*camera->mouse_dx;
   camera->pitch -= camera->sensitivity*camera->mouse_dy;
-  camera->pitch = glm_clamp(camera->pitch, camera->pitch_limit, -camera->pitch_limit);
+  camera->mouse_dx = 0.0f; camera->mouse_dy = 0.0f;
+  camera->pitch = glm_clamp(camera->pitch, -camera->pitch_limit, camera->pitch_limit);
 
   camera->direction[0] = cosf(camera->yaw)*cosf(camera->pitch);
   camera->direction[1] = sinf(camera->pitch);
