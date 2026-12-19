@@ -12,7 +12,7 @@ layout(location=2) in vec2 in_texcoord;
 layout(location=0) out vec2 uv;
 
 void main() {
-  gl_Position = camera * vec4(in_position, 1.0f);
+  gl_Position = camera * vec4(vec3(0.00800000037997961f, 0.00800000037997961f, 0.00800000037997961f)*in_position, 1.0f);
   uv = in_texcoord;
 }
 @end
