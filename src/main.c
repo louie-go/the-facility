@@ -1,17 +1,22 @@
 #include <stdio.h>
 
+#include "cglm/cglm.h"
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
 #include "sokol_log.h"
 
 #include "camera.h"
-#include "model.h"
 
 #include "geometry.glsl.h"
 
 #define TITLE_NAME "The Facility"
-#define FOV_DEG 90
+#define CAMERA_FOV_DEG 90
+#define CAMERA_NEAR 0.1f
+#define CAMERA_FAR 1000.0f
+#define CAMERA_SPEED 5.0f
+#define CAMERA_SENSITIVITY 10.0f
+#define CAMERA_PITCH_LIMIT GLM_PI_2
 
 void init_cb(void);
 void frame_cb(void);
@@ -20,7 +25,7 @@ void event_cb(const sapp_event *event);
 sapp_desc sokol_main(int argc, char **argv);
 
 struct {
-  float aspect_ratio;
+  perspective_camera_t camera;
 } state = {0};
 
 void init_cb(void) {
@@ -29,14 +34,23 @@ void init_cb(void) {
     .logger.func = slog_func,
   });
 
-  state.aspect_ratio = (float)sapp_width()/sapp_height();
+  state.camera.near = CAMERA_NEAR;
+  state.camera.far = CAMERA_FAR;
+  state.camera.aspect_ratio = (float)sapp_width()/sapp_height();
+  state.camera.fov_rad = glm_rad(CAMERA_FOV_DEG);
+  state.camera.speed = CAMERA_SPEED;
+  state.camera.sensitivity = CAMERA_SENSITIVITY;
+  state.camera.pitch_limit = CAMERA_PITCH_LIMIT;
 }
 
 void frame_cb(void) {
+  double delta_time = sapp_frame_duration();
+  perspective_camera_update((float)delta_time, &state.camera);
+
   char title[128];
   snprintf(title, sizeof(title),
     "%s (%.3f ms)",
-    TITLE_NAME, 1000.0f*sapp_frame_duration());
+    TITLE_NAME, 1000.0f*delta_time);
 
   sapp_set_window_title(title);
 }
@@ -46,8 +60,7 @@ void cleanup_cb(void) {
 }
 
 void event_cb(const sapp_event *event) {
-  if (event->type == SAPP_EVENTTYPE_RESIZED)
-    state.aspect_ratio = (float)sapp_width()/sapp_height();
+  perspective_camera_input(event, &state.camera);
 }
 
 sapp_desc sokol_main(int argc, char **argv) {

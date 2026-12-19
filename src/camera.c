@@ -6,24 +6,53 @@
 #include "cglm/cglm.h"
 #include "sokol_app.h"
 
-void perspective_camera_new(vec3 position, vec3 direction, float near, float far, perspective_camera_t *camera) {
-  glm_vec3_copy(position, camera->position);
-  glm_vec3_copy(direction, camera->direction);
-  camera->near = near;
-  camera->far  = far;
-}
-
 void perspective_camera_input(const sapp_event *event, perspective_camera_t *camera) {
+  if (event->type == SAPP_EVENTTYPE_MOUSE_MOVE) {
+    camera->mouse_dx = event->mouse_dx;
+    camera->mouse_dy = event->mouse_dy;
+  }
+
   if (event->type == SAPP_EVENTTYPE_KEY_DOWN)
     camera->keys_pressed[event->key_code] = true;
   if (event->type == SAPP_EVENTTYPE_KEY_UP)
     camera->keys_pressed[event->key_code] = false;
+
+  if (event->type == SAPP_EVENTTYPE_RESIZED)
+    camera->aspect_ratio = (float)sapp_width()/sapp_height();
 }
 
 void perspective_camera_update(float delta_time, perspective_camera_t *camera) {
+  camera->yaw += camera->sensitivity*camera->mouse_dx;
+  camera->pitch -= camera->sensitivity*camera->mouse_dy;
+  camera->pitch = glm_clamp(camera->pitch, camera->pitch_limit, -camera->pitch_limit);
+
+  camera->direction[0] = cosf(camera->yaw)*cosf(camera->pitch);
+  camera->direction[1] = sinf(camera->pitch);
+  camera->direction[2] = sinf(camera->yaw)*cosf(camera->pitch);
+
+  vec3 right;
+  glm_vec3_cross(camera->direction, WORLD_UP, right);
+  glm_vec3_normalize(right);
+
+  vec3 movement = {0.0f, 0.0f, 0.0f};
+  if (camera->keys_pressed[SAPP_KEYCODE_W])
+    glm_vec3_add(movement, camera->direction, movement);
+  if (camera->keys_pressed[SAPP_KEYCODE_A])
+    glm_vec3_sub(movement, right, movement);
+  if (camera->keys_pressed[SAPP_KEYCODE_S])
+    glm_vec3_sub(movement, camera->direction, movement);
+  if (camera->keys_pressed[SAPP_KEYCODE_D])
+    glm_vec3_add(movement, right, movement);
+
+  float length = glm_vec3_norm(movement);
+
+  if (length > 0.0f) {
+    glm_vec3_scale(movement, camera->speed/length * delta_time, movement);
+    glm_vec3_add(camera->position, movement, camera->position);
+  }
 }
 
-void perspective_camera_matrix(float fov_rad, float aspect_ratio, const perspective_camera_t *camera, mat4 *matrix) {
+void perspective_camera_matrix(const perspective_camera_t *camera, mat4 *matrix) {
   vec3 target;
   glm_vec3_add(camera->position, camera->direction, target);
 
@@ -32,7 +61,7 @@ void perspective_camera_matrix(float fov_rad, float aspect_ratio, const perspect
 
   mat4 projection;
   glm_perspective(
-    fov_rad, aspect_ratio, camera->near, camera->far, projection);
+    camera->fov_rad, camera->aspect_ratio, camera->near, camera->far, projection);
 
   glm_mat4_mul(projection, view, *matrix);
 }
