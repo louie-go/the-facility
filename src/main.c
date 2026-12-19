@@ -17,7 +17,7 @@
 #define CAMERA_FAR 1000.0f
 #define CAMERA_SPEED 5.0f
 #define CAMERA_SENSITIVITY 0.01f
-#define CAMERA_PITCH_LIMIT GLM_PI_2
+#define CAMERA_PITCH_LIMIT_DEG 45
 
 void init_cb(void);
 void frame_cb(void);
@@ -49,7 +49,7 @@ void init_cb(void) {
   state.camera.fov_rad = glm_rad(CAMERA_FOV_DEG);
   state.camera.speed = CAMERA_SPEED;
   state.camera.sensitivity = CAMERA_SENSITIVITY;
-  state.camera.pitch_limit = CAMERA_PITCH_LIMIT;
+  state.camera.pitch_limit = glm_rad(CAMERA_PITCH_LIMIT_DEG);
 
   sapp_lock_mouse(true);
 
