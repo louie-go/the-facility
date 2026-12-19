@@ -14,7 +14,7 @@
 #define TITLE_NAME "The Facility"
 #define CAMERA_FOV_DEG 90
 #define CAMERA_NEAR 0.1f
-#define CAMERA_FAR 1000.0f
+#define CAMERA_FAR 100.0f
 #define CAMERA_SPEED 5.0f
 #define CAMERA_SENSITIVITY 0.01f
 #define CAMERA_PITCH_LIMIT_DEG 45

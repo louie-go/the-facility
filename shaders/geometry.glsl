@@ -9,21 +9,24 @@ layout(location=1) in vec3 in_normal;
 // layout(location=3) in vec2 in_texcoord;
 layout(location=2) in vec2 in_texcoord;
 
-layout(location=0) out vec2 uv;
+layout(location=0) out vec3 normal;
+layout(location=1) out vec2 uv;
 
 void main() {
   gl_Position = camera * vec4(vec3(0.00800000037997961f, 0.00800000037997961f, 0.00800000037997961f)*in_position, 1.0f);
+  normal = in_normal;
   uv = in_texcoord;
 }
 @end
 
 @fs geometry_fs
-layout(location=0) in vec2 uv;
+layout(location=0) in vec3 normal;
+layout(location=1) in vec2 uv;
 
 layout(location=0) out vec4 out_albedo;
 
 void main() {
-  out_albedo = vec4(vec2(uv), 0.0f, 1.0f);
+  out_albedo = vec4(vec3(1.0f-gl_FragCoord.z), 1.0f);
 }
 @end
 
