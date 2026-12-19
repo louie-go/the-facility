@@ -42,7 +42,6 @@ void init_cb(void) {
   cgltf_options options = {0};
   model_load(BASE_DIR "assets/Sponza/glTF/Sponza.gltf", &options, &state.model);
 
-  // glm_vec3_copy((vec3){0.0f, 3.0f, 0.0f}, state.camera.position);
   state.camera.near = CAMERA_NEAR;
   state.camera.far = CAMERA_FAR;
   state.camera.aspect_ratio = (float)sapp_width()/sapp_height();
