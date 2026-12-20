@@ -17,7 +17,7 @@
 #define CAMERA_FAR 100.0f
 #define CAMERA_SPEED 5.0f
 #define CAMERA_SENSITIVITY 0.01f
-#define CAMERA_PITCH_LIMIT_DEG 45
+#define CAMERA_PITCH_LIMIT_DEG 89
 
 void init_cb(void);
 void frame_cb(void);
