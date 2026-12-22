@@ -75,14 +75,12 @@ target_include_directories(the-facility PRIVATE
 ########################
 #   SHADER COMPILER    #
 ########################
-# find_program(SOKOL_SHDC
-#   NAMES sokol-shdc)
-# if(NOT SOKOL_SHDC)
-#   message(FATAL_ERROR
-#     "`sokol-shdc` not found, please install `sokol-shdc`")
-# endif()
-set(SOKOL_SHDC
-  "C:/Users/Ramil Decierdo/sokol-tools-bin/bin/win32/sokol-shdc.exe")
+find_program(SOKOL_SHDC
+  NAMES sokol-shdc)
+if(NOT SOKOL_SHDC)
+  message(FATAL_ERROR
+    "`sokol-shdc` not found, please install `sokol-shdc`")
+endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   set(SHADER_LANGUAGE "hlsl5")
