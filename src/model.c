@@ -125,7 +125,7 @@ void model_draw(sg_sampler sampler, const model_t *model) {
     .vertex_buffers[0] = model->vertex_buffer,
     .index_buffer = model->index_buffer,
     .views[VIEW_albedos_tex] = missing_albedos.view,
-    // .views[VIEW_normals_tex] = missing_normals.view,
+    .views[VIEW_normals_tex] = missing_normals.view,
     .samplers[SMP_smp] = sampler,
   };
 
