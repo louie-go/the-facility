@@ -19,13 +19,13 @@
 #define CAMERA_SENSITIVITY 0.01f
 #define CAMERA_PITCH_LIMIT_DEG 89
 
-void init_cb(void);
-void frame_cb(void);
-void cleanup_cb(void);
-void event_cb(const sapp_event *event);
+static void init_cb(void);
+static void frame_cb(void);
+static void cleanup_cb(void);
+static void event_cb(const sapp_event *event);
 sapp_desc sokol_main(int argc, char **argv);
 
-struct {
+static struct {
   perspective_camera_t camera;
   model_t models[2];
 
@@ -33,7 +33,7 @@ struct {
   sg_shader shader;
 } state = {0};
 
-void init_cb(void) {
+static void init_cb(void) {
   sg_setup(&(sg_desc){
     .environment = sglue_environment(),
     .logger.func = slog_func,
@@ -45,7 +45,7 @@ void init_cb(void) {
 
   state.camera.near = CAMERA_NEAR;
   state.camera.far = CAMERA_FAR;
-  state.camera.aspect_ratio = (float)sapp_width()/sapp_height();
+  state.camera.aspect_ratio = (float)sapp_width() / (float)sapp_height();
   state.camera.fov_rad = glm_rad(CAMERA_FOV_DEG);
   state.camera.speed = CAMERA_SPEED;
   state.camera.sensitivity = CAMERA_SENSITIVITY;
@@ -91,7 +91,7 @@ void init_cb(void) {
   });
 }
 
-void frame_cb(void) {
+static void frame_cb(void) {
   double delta_time = sapp_frame_duration();
   perspective_camera_update((float)delta_time, &state.camera);
 
@@ -114,11 +114,11 @@ void frame_cb(void) {
   sapp_set_window_title(title);
 }
 
-void cleanup_cb(void) {
+static void cleanup_cb(void) {
   sg_shutdown();
 }
 
-void event_cb(const sapp_event *event) {
+static void event_cb(const sapp_event *event) {
   perspective_camera_input(event, &state.camera);
 }
 

@@ -1,6 +1,6 @@
 #if defined(__APPLE__)
   #define SOKOL_METAL
-#elif defined(_WIN32) && !defined(__MINGW32__)
+#elif defined(_WIN32)
   #define SOKOL_D3D11
 #else
   #define SOKOL_GLCORE

@@ -27,6 +27,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     ${EXTERNAL_DIR}/stb.c)
   set_property(DIRECTORY ${PROJECT_SOURCE_DIR}
     PROPERTY VS_STARTUP_PROJECT the-facility)
+  target_link_libraries(the-facility PRIVATE d3d11 dxgi dxguid)
 else()
   add_executable(the-facility
     ${SRC_FILES}
@@ -74,12 +75,14 @@ target_include_directories(the-facility PRIVATE
 ########################
 #   SHADER COMPILER    #
 ########################
-find_program(SOKOL_SHDC
-  NAMES sokol-shdc)
-if(NOT SOKOL_SHDC)
-  message(FATAL_ERROR
-    "`sokol-shdc` not found, please install `sokol-shdc`")
-endif()
+# find_program(SOKOL_SHDC
+#   NAMES sokol-shdc)
+# if(NOT SOKOL_SHDC)
+#   message(FATAL_ERROR
+#     "`sokol-shdc` not found, please install `sokol-shdc`")
+# endif()
+set(SOKOL_SHDC
+  "C:/Users/Ramil Decierdo/sokol-tools-bin/bin/win32/sokol-shdc.exe")
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
   set(SHADER_LANGUAGE "hlsl5")
