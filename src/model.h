@@ -36,12 +36,12 @@ typedef struct {
   mesh_t *meshes;
   material_t *materials;
   sg_buffer vertex_buffer, index_buffer;
-  uint32_t mesh_count,
+  uint32_t mesh_count, material_count,
     vertex_count, index_count;
 } model_t;
 
 void model_setup(void);
-void model_load_gltf(const char *path, cgltf_options *options, model_t *model);
+void model_load_gltf(const char *path, const cgltf_options *options, model_t *model);
 void model_draw(const model_t *model);
 void model_destroy(const model_t *model);
 void model_shutdown(void);

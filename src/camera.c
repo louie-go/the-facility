@@ -19,7 +19,7 @@ void perspective_camera_input(const sapp_event *event, perspective_camera_t *cam
   }
 
   if (event->type == SAPP_EVENTTYPE_RESIZED)
-    camera->aspect_ratio = (float)sapp_width()/sapp_height();
+    camera->aspect_ratio = (float)sapp_width() / (float)sapp_height();
 
   if (event->type == SAPP_EVENTTYPE_UNFOCUSED) {
     // NOTE: Sets all key presses to false

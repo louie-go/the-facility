@@ -3,7 +3,6 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
 
 #include "cglm/cglm.h"
 #include "cgltf.h"
@@ -20,7 +19,7 @@ typedef struct {
 static void model_load_counts_gltf(const cgltf_node *node, model_t *model);
 static void model_load_primitive_gltf(const cgltf_primitive *primitive, const cgltf_node *node, primitive_loader_gltf_t *loader, mesh_t *dst_mesh, model_t *model);
 
-void model_load_gltf(const char *path, cgltf_options *options, model_t *model) {
+void model_load_gltf(const char *path, const cgltf_options *options, model_t *model) {
   /************************
    *LOADING AND VALIDATING*
    *         DATA         *
@@ -90,8 +89,23 @@ void model_draw(const model_t *model) {
     const mesh_t *mesh = &model->meshes[m];
 
     sg_apply_bindings(&bindings);
-    sg_draw(mesh->index_start, mesh->index_count, 1);
+    sg_draw((int)mesh->index_start, (int)mesh->index_count, 1);
   }
+}
+
+void model_destroy(const model_t *model) {
+  for (uint32_t m = 0; m < model->material_count; m++) {
+    const material_t *material = &model->materials[m];
+    for (uint32_t t = 0; t < PBR_TEXTURE_COUNT; t++) {
+      const texture_t *texture = &material->pbr_textures[t];
+      sg_destroy_view(texture->view);
+      sg_destroy_image(texture->image);
+    }
+  }
+
+  free(model->meshes);
+  sg_destroy_buffer(model->vertex_buffer);
+  sg_destroy_buffer(model->index_buffer);
 }
 
 static void model_load_counts_gltf(const cgltf_node *node, model_t *model) {

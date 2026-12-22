@@ -115,6 +115,11 @@ static void frame_cb(void) {
 }
 
 static void cleanup_cb(void) {
+  for (uint32_t m = 0; m < 2; m++)
+    model_destroy(state.models+m);
+
+  sg_destroy_pipeline(state.pipeline);
+  sg_destroy_shader(state.shader);
   sg_shutdown();
 }
 
