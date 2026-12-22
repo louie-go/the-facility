@@ -27,7 +27,7 @@ sapp_desc sokol_main(int argc, char **argv);
 
 struct {
   perspective_camera_t camera;
-  model_t model;
+  model_t models[2];
 
   sg_pipeline pipeline;
   sg_shader shader;
@@ -40,7 +40,8 @@ void init_cb(void) {
   });
 
   cgltf_options options = {0};
-  model_load_gltf(BASE_DIR "assets/Sponza/glTF/Sponza.gltf", &options, &state.model);
+  model_load_gltf(BASE_DIR "assets/Sponza/glTF/Sponza.gltf", &options, state.models);
+  model_load_gltf(BASE_DIR "assets/vocaloid-official-miku-and-teto-models/source/Untitled.glb", &options, state.models+1);
 
   state.camera.near = CAMERA_NEAR;
   state.camera.far = CAMERA_FAR;
@@ -100,7 +101,8 @@ void frame_cb(void) {
   perspective_camera_matrix(&state.camera, &geometry_params.camera);
   sg_apply_uniforms(
     UB_geometry_params, &SG_RANGE(geometry_params));
-  model_draw(&state.model);
+  for (uint32_t m = 0; m < 2; m++)
+    model_draw(state.models+m);
   sg_end_pass();
   sg_commit();
 
