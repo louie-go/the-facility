@@ -40,7 +40,7 @@ void init_cb(void) {
   });
 
   cgltf_options options = {0};
-  model_load(BASE_DIR "assets/Sponza/glTF/Sponza.gltf", &options, &state.model);
+  model_load_gltf(BASE_DIR "assets/Sponza/glTF/Sponza.gltf", &options, &state.model);
 
   state.camera.near = CAMERA_NEAR;
   state.camera.far = CAMERA_FAR;
@@ -71,6 +71,11 @@ void init_cb(void) {
         .buffer_index = 0,
         .offset = offsetof(vertex_t, normal),
         .format = SG_VERTEXFORMAT_FLOAT3,
+      },
+      .attrs[ATTR_geometry_in_tangent] = {
+        .buffer_index = 0,
+        .offset = offsetof(vertex_t, tangent),
+        .format = SG_VERTEXFORMAT_FLOAT4,
       },
       .attrs[ATTR_geometry_in_texcoord] = {
         .buffer_index = 0,
