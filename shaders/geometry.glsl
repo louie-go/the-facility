@@ -41,8 +41,9 @@ void main() {
   vec3 N = normalize(normal);
   vec3 B = tangent.w * normalize(cross(N,T));
 
-  out_albedo = vec4(
-    (1.0f-gl_FragCoord.z)*texture(sampler2D(albedos_tex, smp), uv).rgb, 1.0f);
+  out_albedo = texture(sampler2D(albedos_tex,smp), uv);
+  if (out_albedo.a < 0.5)
+      discard;
   out_depth = gl_FragCoord.z;
   out_normal = normalize(
     mat3(T,B,N)*tangent_normal);

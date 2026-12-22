@@ -70,7 +70,8 @@ target_include_directories(the-facility PRIVATE
   "${EXTERNAL_DIR}/cimgui"
   "${EXTERNAL_DIR}/mikktspace"
   "${EXTERNAL_DIR}/sokol"
-  "${EXTERNAL_DIR}/stb")
+  "${EXTERNAL_DIR}/stb"
+  "${EXTERNAL_DIR}/stb_image_resize")
 
 ########################
 #   SHADER COMPILER    #

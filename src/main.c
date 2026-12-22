@@ -54,11 +54,12 @@ static void init_cb(void) {
   state.camera.pitch_limit = glm_rad(CAMERA_PITCH_LIMIT_DEG);
 
   state.sampler = sg_make_sampler(&(sg_sampler_desc){
-    .min_filter = SG_FILTER_NEAREST,
-    .mag_filter = SG_FILTER_NEAREST,
-    .mipmap_filter = SG_FILTER_NEAREST,
+    .min_filter = SG_FILTER_LINEAR,
+    .mag_filter = SG_FILTER_LINEAR,
+    .mipmap_filter = SG_FILTER_LINEAR,
     .wrap_u = SG_WRAP_REPEAT,
     .wrap_v = SG_WRAP_REPEAT,
+    .max_anisotropy = 16,
   });
 
   state.shader = sg_make_shader(
@@ -68,7 +69,8 @@ static void init_cb(void) {
     .primitive_type = SG_PRIMITIVETYPE_TRIANGLES,
     .index_type = SG_INDEXTYPE_UINT32,
     .face_winding = SG_FACEWINDING_CCW,
-    .cull_mode = SG_CULLMODE_BACK,
+    .cull_mode = SG_CULLMODE_NONE,
+    .sample_count = 8,
     .layout = {
       .buffers[0] = { .stride = sizeof(vertex_t) },
       .attrs[ATTR_geometry_in_position] = {
@@ -91,6 +93,13 @@ static void init_cb(void) {
         .offset = offsetof(vertex_t, texcoord),
         .format = SG_VERTEXFORMAT_FLOAT2,
       },
+    },
+    .colors[0].blend = {
+      .enabled = true,
+      .src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
+      .dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+      .src_factor_alpha = SG_BLENDFACTOR_ONE,
+      .dst_factor_alpha = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
     },
     .depth = {
       .write_enabled = true,
@@ -139,6 +148,7 @@ sapp_desc sokol_main(int argc, char **argv) {
     .window_title = TITLE_NAME,
     .width        = 1280,
     .height       = 720,
+    .sample_count = 8,
     .logger.func  = slog_func,
     .init_cb      = init_cb,
     .frame_cb     = frame_cb,

@@ -1,12 +1,17 @@
 #include "model.h"
 
 #include <errno.h>
+#include <limits.h>
+#include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "cglm/cglm.h"
 #include "cgltf.h"
 #include "sokol_gfx.h"
+#include "stb_image.h"
+#include "deprecated/stb_image_resize2.h"
 
 #include "geometry.glsl.h"
 
@@ -15,17 +20,19 @@
 typedef struct {
   vertex_t *vertices;
   uint32_t *indices;
+  cgltf_material *materials_start;
 
   uint32_t vertex_offset,
     index_offset;
 } primitive_loader_gltf_t;
 
-static void model_load_material_gltf(const cgltf_material *material, model_t *model);
+static void model_load_texture_gltf(const cgltf_texture_view *texture, const char *base_path, texture_t *dest);
+static void model_load_material_gltf(const cgltf_material *material, const char *base_path, material_t *dest);
 static void model_load_counts_gltf(const cgltf_node *node, model_t *model);
-static void model_load_primitive_gltf(const cgltf_primitive *primitive, const cgltf_node *node, primitive_loader_gltf_t *loader, mesh_t *dst_mesh, model_t *model);
+static void model_load_primitive_gltf(const cgltf_primitive *primitive, const cgltf_node *node, primitive_loader_gltf_t *loader, mesh_t *dest, model_t *model);
 
-texture_t missing_albedos = {0};
-texture_t missing_normals = {0};
+static texture_t missing_albedos = {0};
+static texture_t missing_normals = {0};
 
 void model_setup(void) {
   uint32_t missing_albedos_image[MISSING_ALBEDOS_LENGTH*MISSING_ALBEDOS_LENGTH];
@@ -37,6 +44,7 @@ void model_setup(void) {
         missing_albedos_image[MISSING_ALBEDOS_LENGTH*y + x] = 0xFF000000;
 
   missing_albedos.image = sg_make_image(&(sg_image_desc){
+    .pixel_format = SG_PIXELFORMAT_RGBA8,
     .width = MISSING_ALBEDOS_LENGTH,
     .height = MISSING_ALBEDOS_LENGTH,
     .data.ptr = missing_albedos_image,
@@ -44,8 +52,7 @@ void model_setup(void) {
   });
 
   missing_albedos.view = sg_make_view(&(sg_view_desc){
-    .texture.image = missing_albedos.image,
-  });
+    .texture.image = missing_albedos.image });
 
   uint32_t missing_normals_image = 0xFFFF8080;
   missing_normals.image = sg_make_image(&(sg_image_desc){
@@ -56,8 +63,7 @@ void model_setup(void) {
   });
 
   missing_normals.view = sg_make_view(&(sg_view_desc){
-    .texture.image = missing_normals.image,
-  });
+    .texture.image = missing_normals.image });
 }
 
 void model_load_gltf(const char *path, const cgltf_options *options, model_t *model) {
@@ -71,6 +77,19 @@ void model_load_gltf(const char *path, const cgltf_options *options, model_t *mo
   if ((result = cgltf_parse_file(options, path, &data)) != cgltf_result_success) return;
   if ((result = cgltf_load_buffers(options, data, path)) != cgltf_result_success) return;
   if ((result = cgltf_validate(data)) != cgltf_result_success) return;
+
+  /************************
+   *      MATERIALS       *
+   ************************/
+  char base_path[PATH_MAX];
+  snprintf(base_path, sizeof(base_path), "%.*s", (int)(strrchr(path, '/')-path), path);
+
+  model->material_count = (uint32_t)data->materials_count;
+  model->materials = calloc((size_t)data->materials_count, sizeof(material_t));
+  if (!model->materials) return;
+
+  for (cgltf_size m = 0; m < data->materials_count; m++)
+    model_load_material_gltf(&data->materials[m], base_path, &model->materials[m]);
 
   /************************
    *        MESHES        *
@@ -89,6 +108,7 @@ void model_load_gltf(const char *path, const cgltf_options *options, model_t *mo
   primitive_loader_gltf_t primitive_loader = {
     .vertices = vertices,
     .indices = indices,
+    .materials_start = data->materials,
     .vertex_offset = 0,
     .index_offset = 0,
   };
@@ -121,18 +141,22 @@ void model_load_gltf(const char *path, const cgltf_options *options, model_t *mo
 }
 
 void model_draw(sg_sampler sampler, const model_t *model) {
-  sg_bindings bindings = {
-    .vertex_buffers[0] = model->vertex_buffer,
-    .index_buffer = model->index_buffer,
-    .views[VIEW_albedos_tex] = missing_albedos.view,
-    .views[VIEW_normals_tex] = missing_normals.view,
-    .samplers[SMP_smp] = sampler,
-  };
 
   for (uint32_t m = 0; m < model->mesh_count; m++) {
     const mesh_t *mesh = &model->meshes[m];
 
-    sg_apply_bindings(&bindings);
+    sg_apply_bindings(&(sg_bindings){
+      .vertex_buffers[0] = model->vertex_buffer,
+      .index_buffer = model->index_buffer,
+      .views[VIEW_albedos_tex] =
+        model->materials[mesh->material_index].albedos.view,
+      // .views[VIEW_normals_tex] =
+      //   model->materials[mesh->material_index].normals.view,
+      .views[VIEW_normals_tex] =
+        missing_normals.view,
+      .samplers[SMP_smp] = sampler,
+    });
+
     sg_draw((int)mesh->index_start, (int)mesh->index_count, 1);
   }
 }
@@ -160,6 +184,146 @@ void model_shutdown(void) {
   sg_destroy_view(missing_normals.view);
 }
 
+static bool texture_create(
+    texture_t *dest,
+    const uint8_t *pixels,
+    int width,
+    int height
+) {
+    if (!dest || !pixels || width <= 0 || height <= 0) {
+        return false;
+    }
+
+    const size_t channels = 4;
+
+    // Calculate mip count.
+    int max_dim = width > height ? width : height;
+    int mip_count = 1;
+
+    while (max_dim > 1) {
+        max_dim /= 2;
+        mip_count++;
+    }
+
+    // Calculate total mip-chain size.
+    size_t total_size = 0;
+    int w = width;
+    int h = height;
+
+    for (int i = 0; i < mip_count; i++) {
+        size_t size = (size_t)w * h * channels;
+
+        if (size > SIZE_MAX - total_size) {
+            return false;
+        }
+
+        total_size += size;
+
+        w = w > 1 ? w / 2 : 1;
+        h = h > 1 ? h / 2 : 1;
+    }
+
+    uint8_t *mip_data = malloc(total_size);
+    if (!mip_data) {
+        return false;
+    }
+
+    // Mip level 0: original texture.
+    size_t base_size = (size_t)width * height * channels;
+    memcpy(mip_data, pixels, base_size);
+
+    // Generate remaining mip levels.
+    size_t offset = base_size;
+    w = width;
+    h = height;
+
+    for (int i = 1; i < mip_count; i++) {
+        int next_w = w > 1 ? w / 2 : 1;
+        int next_h = h > 1 ? h / 2 : 1;
+
+        size_t next_size =
+            (size_t)next_w * next_h * channels;
+
+        const uint8_t *src =
+            mip_data + offset - (size_t)w * h * channels;
+
+        uint8_t *dst = mip_data + offset;
+
+        if (!stbir_resize_uint8_linear(
+            src,
+            w, h, 0,
+            dst,
+            next_w, next_h, 0,
+            STBIR_RGBA
+        )) {
+            free(mip_data);
+            return false;
+        }
+
+        offset += next_size;
+        w = next_w;
+        h = next_h;
+    }
+
+    // Upload all mip levels into one Sokol image.
+    dest->image = sg_make_image(&(sg_image_desc) {
+        .width = width,
+        .height = height,
+        .num_mipmaps = mip_count,
+        .pixel_format = SG_PIXELFORMAT_RGBA8,
+        .data = {
+            .ptr = mip_data,
+            .size = total_size,
+        },
+    });
+
+    free(mip_data);
+
+    if (sg_query_image_state(dest->image) != SG_RESOURCESTATE_VALID) {
+        return false;
+    }
+
+    dest->view = sg_make_view(&(sg_view_desc) {
+        .texture.image = dest->image,
+    });
+
+    return sg_query_view_state(dest->view) == SG_RESOURCESTATE_VALID;
+}
+
+static void model_load_texture_gltf(const cgltf_texture_view *texture, const char *base_path, texture_t *dest) {
+  if (!texture || !texture->texture || !texture->texture->image)
+    return;
+
+  const cgltf_image *image = texture->texture->image;
+
+  if (image->uri) {
+    char path[PATH_MAX];
+    snprintf(path, sizeof(path), "%s/%s", base_path, image->uri);
+
+    int width, height;
+    unsigned char *pixels = stbi_load(
+      path, &width, &height, NULL, STBI_rgb_alpha);
+    if (!pixels) return;
+
+    int mip_count = 1 + (int)floorf(log2f(
+      (float)(width > height ? width : height)));
+
+    texture_create(dest, pixels, width, height);
+
+    stbi_image_free(pixels);
+  } else if (image->buffer_view) {}
+}
+
+static void model_load_material_gltf(const cgltf_material *material, const char *base_path, material_t *dest) {
+  if (material->has_pbr_metallic_roughness) {
+    const cgltf_texture_view *albedos =
+      &material->pbr_metallic_roughness.base_color_texture;
+    model_load_texture_gltf(albedos, base_path, &dest->albedos);
+  }
+
+  model_load_texture_gltf(&material->normal_texture, base_path, &dest->normals);
+}
+
 static void model_load_counts_gltf(const cgltf_node *node, model_t *model) {
   const cgltf_mesh *mesh = node->mesh;
 
@@ -180,7 +344,7 @@ static void model_load_primitive_gltf(
   const cgltf_primitive *primitive,
   const cgltf_node *node,
   primitive_loader_gltf_t *loader,
-  mesh_t *dst_mesh,
+  mesh_t *dest,
   model_t *model) {
   const cgltf_accessor *positions = cgltf_find_accessor(
     primitive, cgltf_attribute_type_position, 0);
@@ -239,12 +403,15 @@ static void model_load_primitive_gltf(
       cgltf_accessor_read_float(texcoords, v, vertex->texcoord, 2);
   }
 
-  dst_mesh->index_start = loader->index_offset;
-  dst_mesh->index_count = (size_t)(primitive->indices ?
+  dest->index_start = loader->index_offset;
+  dest->index_count = (size_t)(primitive->indices ?
     primitive->indices->count : positions->count);
 
-  for (uint32_t i = 0; i < dst_mesh->index_count; i++)
+  for (uint32_t i = 0; i < dest->index_count; i++)
     loader->indices[loader->index_offset++] = base_vertex +
       (uint32_t)(primitive->indices ?
         cgltf_accessor_read_index(primitive->indices, i) : i);
+
+  dest->material_index = primitive->material ?
+    (uint32_t)(primitive->material - loader->materials_start) : 0;
 }
