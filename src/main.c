@@ -27,8 +27,9 @@ sapp_desc sokol_main(int argc, char **argv);
 
 static struct {
   perspective_camera_t camera;
-  model_t models[2];
+  model_t model;
 
+  sg_sampler sampler;
   sg_pipeline pipeline;
   sg_shader shader;
 } state = {0};
@@ -39,10 +40,11 @@ static void init_cb(void) {
     .logger.func = slog_func,
   });
 
+  model_setup();
   cgltf_options options = {0};
-  model_load_gltf(BASE_DIR "assets/Sponza/glTF/Sponza.gltf", &options, state.models);
-  model_load_gltf(BASE_DIR "assets/vocaloid-official-miku-and-teto-models/source/Untitled.glb", &options, state.models+1);
+  model_load_gltf(BASE_DIR "assets/Sponza/glTF/Sponza.gltf", &options, &state.model);
 
+  sapp_lock_mouse(true);
   state.camera.near = CAMERA_NEAR;
   state.camera.far = CAMERA_FAR;
   state.camera.aspect_ratio = (float)sapp_width() / (float)sapp_height();
@@ -51,7 +53,13 @@ static void init_cb(void) {
   state.camera.sensitivity = CAMERA_SENSITIVITY;
   state.camera.pitch_limit = glm_rad(CAMERA_PITCH_LIMIT_DEG);
 
-  sapp_lock_mouse(true);
+  state.sampler = sg_make_sampler(&(sg_sampler_desc){
+    .min_filter = SG_FILTER_NEAREST,
+    .mag_filter = SG_FILTER_NEAREST,
+    .mipmap_filter = SG_FILTER_NEAREST,
+    .wrap_u = SG_WRAP_REPEAT,
+    .wrap_v = SG_WRAP_REPEAT,
+  });
 
   state.shader = sg_make_shader(
     geometry_shader_desc(sg_query_backend()));
@@ -101,8 +109,7 @@ static void frame_cb(void) {
   perspective_camera_matrix(&state.camera, &geometry_params.camera);
   sg_apply_uniforms(
     UB_geometry_params, &SG_RANGE(geometry_params));
-  for (uint32_t m = 0; m < 2; m++)
-    model_draw(state.models+m);
+  model_draw(state.sampler, &state.model);
   sg_end_pass();
   sg_commit();
 
@@ -115,9 +122,8 @@ static void frame_cb(void) {
 }
 
 static void cleanup_cb(void) {
-  for (uint32_t m = 0; m < 2; m++)
-    model_destroy(state.models+m);
-
+  model_shutdown();
+  model_destroy(&state.model);
   sg_destroy_pipeline(state.pipeline);
   sg_destroy_shader(state.shader);
   sg_shutdown();

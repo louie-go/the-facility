@@ -25,10 +25,14 @@ layout(location=0) in vec3 normal;
 layout(location=1) in vec4 tangent;
 layout(location=2) in vec2 uv;
 
+layout(binding=0) uniform texture2D albedos_tex;
+layout(binding=1) uniform texture2D normals_tex;
+layout(binding=0) uniform sampler smp;
+
 layout(location=0) out vec4 out_albedo;
 
 void main() {
-  out_albedo = vec4(vec3(1.0f-gl_FragCoord.z), 1.0f);
+  out_albedo = texture(sampler2D(albedos_tex,smp), uv);
 }
 @end
 

@@ -16,15 +16,9 @@ typedef struct {
   sg_view view;
 } texture_t;
 
-typedef uint8_t pbr_texture;
-enum {
-  PBR_TEXTURE_ALBEDO,
-  PBR_TEXTURE_NORMAL,
-  PBR_TEXTURE_COUNT,
-};
-
 typedef struct {
-  texture_t pbr_textures[PBR_TEXTURE_COUNT];
+  texture_t albedos;
+  texture_t normals;
 } material_t;
 
 typedef struct {
@@ -42,6 +36,6 @@ typedef struct {
 
 void model_setup(void);
 void model_load_gltf(const char *path, const cgltf_options *options, model_t *model);
-void model_draw(const model_t *model);
+void model_draw(sg_sampler sampler, const model_t *model);
 void model_destroy(const model_t *model);
 void model_shutdown(void);

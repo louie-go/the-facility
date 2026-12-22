@@ -8,6 +8,10 @@
 #include "cgltf.h"
 #include "sokol_gfx.h"
 
+#include "geometry.glsl.h"
+
+#define MISSING_ALBEDOS_LENGTH 64
+
 typedef struct {
   vertex_t *vertices;
   uint32_t *indices;
@@ -16,8 +20,45 @@ typedef struct {
     index_offset;
 } primitive_loader_gltf_t;
 
+static void model_load_material_gltf(const cgltf_material *material, model_t *model);
 static void model_load_counts_gltf(const cgltf_node *node, model_t *model);
 static void model_load_primitive_gltf(const cgltf_primitive *primitive, const cgltf_node *node, primitive_loader_gltf_t *loader, mesh_t *dst_mesh, model_t *model);
+
+texture_t missing_albedos = {0};
+texture_t missing_normals = {0};
+
+void model_setup(void) {
+  uint32_t missing_albedos_image[MISSING_ALBEDOS_LENGTH*MISSING_ALBEDOS_LENGTH];
+  for (uint32_t y = 0; y < MISSING_ALBEDOS_LENGTH; y++)
+    for (uint32_t x = 0; x < MISSING_ALBEDOS_LENGTH; x++)
+      if (((x >> 5) ^ (y >> 5)) & 1)
+        missing_albedos_image[MISSING_ALBEDOS_LENGTH*y + x] = 0xFFFF00FF;
+      else
+        missing_albedos_image[MISSING_ALBEDOS_LENGTH*y + x] = 0xFF000000;
+
+  missing_albedos.image = sg_make_image(&(sg_image_desc){
+    .width = MISSING_ALBEDOS_LENGTH,
+    .height = MISSING_ALBEDOS_LENGTH,
+    .data.ptr = missing_albedos_image,
+    .data.size = 4*MISSING_ALBEDOS_LENGTH*MISSING_ALBEDOS_LENGTH,
+  });
+
+  missing_albedos.view = sg_make_view(&(sg_view_desc){
+    .texture.image = missing_albedos.image,
+  });
+
+  uint32_t missing_normals_image = 0xFFFF8080;
+  missing_normals.image = sg_make_image(&(sg_image_desc){
+    .width = 1,
+    .height = 1,
+    .data.ptr = &missing_normals_image,
+    .data.size = 4,
+  });
+
+  missing_normals.view = sg_make_view(&(sg_view_desc){
+    .texture.image = missing_normals.image,
+  });
+}
 
 void model_load_gltf(const char *path, const cgltf_options *options, model_t *model) {
   /************************
@@ -79,10 +120,13 @@ void model_load_gltf(const char *path, const cgltf_options *options, model_t *mo
   cgltf_free(data);
 }
 
-void model_draw(const model_t *model) {
+void model_draw(sg_sampler sampler, const model_t *model) {
   sg_bindings bindings = {
     .vertex_buffers[0] = model->vertex_buffer,
     .index_buffer = model->index_buffer,
+    .views[VIEW_albedos_tex] = missing_albedos.view,
+    // .views[VIEW_normals_tex] = missing_normals.view,
+    .samplers[SMP_smp] = sampler,
   };
 
   for (uint32_t m = 0; m < model->mesh_count; m++) {
@@ -96,16 +140,24 @@ void model_draw(const model_t *model) {
 void model_destroy(const model_t *model) {
   for (uint32_t m = 0; m < model->material_count; m++) {
     const material_t *material = &model->materials[m];
-    for (uint32_t t = 0; t < PBR_TEXTURE_COUNT; t++) {
-      const texture_t *texture = &material->pbr_textures[t];
-      sg_destroy_view(texture->view);
-      sg_destroy_image(texture->image);
-    }
+    const texture_t *albedos = &material->albedos;
+    sg_destroy_view(albedos->view);
+    sg_destroy_image(albedos->image);
+    const texture_t *normals = &material->normals;
+    sg_destroy_view(normals->view);
+    sg_destroy_image(normals->image);
   }
 
   free(model->meshes);
   sg_destroy_buffer(model->vertex_buffer);
   sg_destroy_buffer(model->index_buffer);
+}
+
+void model_shutdown(void) {
+  sg_destroy_image(missing_albedos.image);
+  sg_destroy_view(missing_albedos.view);
+  sg_destroy_image(missing_normals.image);
+  sg_destroy_view(missing_normals.view);
 }
 
 static void model_load_counts_gltf(const cgltf_node *node, model_t *model) {
