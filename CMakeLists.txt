@@ -68,6 +68,7 @@ endif()
 target_include_directories(the-facility PRIVATE
   "${EXTERNAL_DIR}/cgltf"
   "${EXTERNAL_DIR}/cimgui"
+  "${EXTERNAL_DIR}/dds-ktx"
   "${EXTERNAL_DIR}/mikktspace"
   "${EXTERNAL_DIR}/sokol"
   "${EXTERNAL_DIR}/stb"

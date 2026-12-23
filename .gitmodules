@@ -19,3 +19,6 @@
 [submodule "external/stb_image_resize"]
 	path = external/stb_image_resize
 	url = https://github.com/nothings/stb_image_resize.git
+[submodule "external/dds-ktx"]
+	path = external/dds-ktx
+	url = https://github.com/septag/dds-ktx.git
