@@ -7,18 +7,12 @@
 [submodule "external/sokol"]
 	path = external/sokol
 	url = https://github.com/floooh/sokol.git
-[submodule "external/stb"]
-	path = external/stb
-	url = https://github.com/nothings/stb.git
 [submodule "external/mikktspace"]
 	path = external/mikktspace
 	url = https://github.com/mmikk/mikktspace.git
 [submodule "external/cgltf"]
 	path = external/cgltf
 	url = https://github.com/jkuhlmann/cgltf.git
-[submodule "external/stb_image_resize"]
-	path = external/stb_image_resize
-	url = https://github.com/nothings/stb_image_resize.git
 [submodule "external/dds-ktx"]
 	path = external/dds-ktx
 	url = https://github.com/septag/dds-ktx.git

@@ -23,8 +23,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     ${SRC_FILES}
     ${EXTERNAL_DIR}/cgltf.c
     ${EXTERNAL_DIR}/mikktspace/mikktspace.c
-    ${EXTERNAL_DIR}/sokol.c
-    ${EXTERNAL_DIR}/stb.c)
+    ${EXTERNAL_DIR}/sokol.c)
   set_property(DIRECTORY ${PROJECT_SOURCE_DIR}
     PROPERTY VS_STARTUP_PROJECT the-facility)
   target_link_libraries(the-facility PRIVATE d3d11 dxgi dxguid)
@@ -33,8 +32,7 @@ else()
     ${SRC_FILES}
     ${EXTERNAL_DIR}/cgltf.c
     ${EXTERNAL_DIR}/mikktspace/mikktspace.c
-    ${EXTERNAL_DIR}/sokol.c
-    ${EXTERNAL_DIR}/stb.c)
+    ${EXTERNAL_DIR}/sokol.c)
 endif()
 
 target_link_libraries(the-facility PRIVATE cglm_headers)
@@ -70,9 +68,7 @@ target_include_directories(the-facility PRIVATE
   "${EXTERNAL_DIR}/cimgui"
   "${EXTERNAL_DIR}/dds-ktx"
   "${EXTERNAL_DIR}/mikktspace"
-  "${EXTERNAL_DIR}/sokol"
-  "${EXTERNAL_DIR}/stb"
-  "${EXTERNAL_DIR}/stb_image_resize")
+  "${EXTERNAL_DIR}/sokol")
 
 ########################
 #   SHADER COMPILER    #
