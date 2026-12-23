@@ -13,6 +13,11 @@ void perspective_camera_input(const sapp_event *event, perspective_camera_t *cam
   if (event->type == SAPP_EVENTTYPE_KEY_UP)
     camera->keys_pressed[event->key_code] = false;
 
+  if (event->type == SAPP_EVENTTYPE_MOUSE_DOWN) {
+    sapp_lock_mouse(true);
+  } else if (event->type == SAPP_EVENTTYPE_MOUSE_UP)
+    sapp_lock_mouse(false);
+
   if (event->type == SAPP_EVENTTYPE_MOUSE_MOVE && sapp_mouse_locked()) {
     camera->mouse_dx = event->mouse_dx;
     camera->mouse_dy = event->mouse_dy;
