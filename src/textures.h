@@ -5,8 +5,6 @@
   IMPORTANT NOTES:
 
   PLANNED FEATURES:
-
-  USAGE:
 */
 
 #pragma once

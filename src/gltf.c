@@ -9,16 +9,226 @@
   - Only supports POSITION, NORMAL, TEXCOORD_0 (material textures),
     TEXCOORD_1 (shadow maps), and TANGENT vertex attributes.
   - Only supports TRIANGLES primitive mode.
-  - Loads node hierarchies, meshes, and lights, but ignores
-    glTF2.0 scene definitions and cameras.
+  - Loads node hierarchies, meshes, and lights, 
+    but ignores secondary scenes and cameras.
 
   PLANNED FEATURES:
   - Skeletal animation and skinning.
   - Morph targets.
   - Draco compression.
   - Meshopt compression.
+  - Extending to other primitive modes.
+  - GPU Mesh Instancing
 
-  USAGE:
+  TODOS:
+  - Implement materials.
+  - Implement lights.
 */
 
 #include "gltf.h"
+
+#include <stdlib.h>
+
+#include "cglm/cglm.h"
+#include "cgltf.h"
+
+gltf_status_t gltf_load_scene(const gltf_scene_loader_t *loader, gltf_scene_t *scene) {
+  if (!loader || !loader->data || !loader->path || !scene) return GLTF_STATUS_ERROR;
+
+  if (cgltf_load_buffers(&loader->cgltf_options, loader->data, loader->path) != cgltf_result_success)
+    return GLTF_STATUS_ERROR;
+  if (cgltf_validate(loader->data) != cgltf_result_success)
+    return GLTF_STATUS_ERROR;
+
+  cgltf_data *data = loader->data;
+
+  scene->mesh_count = (uint32_t)data->meshes_count;
+  scene->meshes = calloc((size_t)data->meshes_count, sizeof(*scene->meshes));
+  if (!scene->meshes) return GLTF_STATUS_OUT_OF_MEMORY;
+
+  scene->node_count = (uint32_t)data->nodes_count;
+  scene->nodes = calloc((size_t)data->nodes_count, sizeof(*scene->nodes));
+  if (!scene->nodes) return GLTF_STATUS_OUT_OF_MEMORY;
+
+  scene->vertex_count = scene->index_count = 0;
+  for (cgltf_size m = 0; m < data->meshes_count; m++) {
+    const cgltf_mesh *mesh = &data->meshes[m];
+    for (cgltf_size p = 0; p < mesh->primitives_count; p++) {
+      const cgltf_primitive *primitive = &mesh->primitives[p];
+      if (primitive->type != cgltf_primitive_type_triangles)
+        return GLTF_STATUS_ERROR;
+
+      const cgltf_accessor *positions = cgltf_find_accessor(
+        primitive, cgltf_attribute_type_position, 0);
+      scene->vertex_count += (uint32_t)positions->count;
+      scene->index_count += (uint32_t)(primitive->indices ?
+        primitive->indices->count : positions->count);
+    }
+  }
+
+  scene->vertices = calloc((size_t)scene->vertex_count, sizeof(*scene->vertices));
+  if (!scene->vertices) return GLTF_STATUS_OUT_OF_MEMORY;
+
+  scene->indices = calloc((size_t)scene->index_count, sizeof(*scene->indices));
+  if (!scene->indices) return GLTF_STATUS_OUT_OF_MEMORY;
+
+  cgltf_scene *cgltf_scene = NULL;
+  if (data->scene) cgltf_scene = data->scene;
+  else if (data->scenes_count > 0) cgltf_scene = &data->scenes[GLTF_DEFAULT_SCENE];
+
+  gltf_loader_state_t state = { .data = data, .scene = scene };
+
+  if (cgltf_scene)
+    for (cgltf_size n = 0; n < cgltf_scene->nodes_count; n++) {
+      gltf_status_t node_status = gltf_load_node(cgltf_scene->nodes[n], GLM_MAT4_IDENTITY, &state);
+      if (node_status != GLTF_STATUS_SUCCESS) return node_status;
+    }
+  else
+    for (cgltf_size n = 0; n < data->nodes_count; n++) {
+      if (data->nodes[n].parent) continue;
+
+      gltf_status_t node_status = gltf_load_node(cgltf_scene->nodes[n], GLM_MAT4_IDENTITY, &state);
+      if (node_status != GLTF_STATUS_SUCCESS) return node_status;
+    }
+
+  return GLTF_STATUS_SUCCESS;
+}
+
+gltf_status_t gltf_load_node(const cgltf_node *node, mat4 parent_transform, gltf_loader_state_t *state) {
+  const cgltf_data *data = state->data;
+  const gltf_scene_t *scene = state->scene;
+  if (!node || !state || !data  || !scene || !scene->nodes ||
+    !data->nodes || node < data->nodes || node >= data->nodes+data->nodes_count)
+    return GLTF_STATUS_ERROR;
+
+  if (node->mesh) {
+    gltf_status_t mesh_status = gltf_load_mesh(node->mesh, state);
+    if (mesh_status != GLTF_STATUS_SUCCESS) return mesh_status;
+  }
+
+  gltf_node_t *dest = &scene->nodes[node - data->nodes];
+  cgltf_node_transform_local(node, (cgltf_float *)dest->local_transform);
+  glm_mat4_mul(parent_transform, dest->local_transform, dest->world_transform);
+
+  dest->children_count = (uint32_t)node->children_count;
+  if (node->children_count == 0) return GLTF_STATUS_SUCCESS;
+
+  dest->children = calloc((size_t)node->children_count, sizeof(*dest->children));
+  if (!dest->children) return GLTF_STATUS_OUT_OF_MEMORY;
+
+  for (cgltf_size n = 0; n < node->children_count; n++) {
+    dest->children[n] = (uint32_t)(node->children[n] - data->nodes);
+
+    gltf_status_t child_status = gltf_load_node(node->children[n], dest->world_transform, state);
+    if (child_status != GLTF_STATUS_SUCCESS) return child_status;
+  }
+
+  return GLTF_STATUS_SUCCESS;
+}
+
+gltf_status_t gltf_load_mesh(const cgltf_mesh *mesh, gltf_loader_state_t *state) {
+  const cgltf_data *data = state->data;
+  const gltf_scene_t *scene = state->scene;
+  if (!mesh || !state || !data || !scene || !scene->meshes ||
+    !data->meshes || mesh < data->meshes || mesh >= data->meshes+data->meshes_count)
+    return GLTF_STATUS_ERROR;
+
+  if (mesh->primitives_count == 0) return GLTF_STATUS_INVALID_DATA;
+
+  gltf_mesh_t *dest = &scene->meshes[mesh - data->meshes];
+  if (dest->primitive_count > 0) return GLTF_STATUS_SUCCESS;
+
+  dest->primitive_count = (uint32_t)mesh->primitives_count;
+  dest->primitives = calloc((uint32_t)mesh->primitives_count, sizeof(*dest->primitives));
+  if (!dest->primitives) return GLTF_STATUS_OUT_OF_MEMORY;
+
+  for (cgltf_size p = 0; p < mesh->primitives_count; p++) {
+    gltf_status_t primitive_status = gltf_load_primitive(&mesh->primitives[p], mesh, state);
+    if (primitive_status != GLTF_STATUS_SUCCESS) return primitive_status;
+  }
+
+  return GLTF_STATUS_SUCCESS;
+}
+
+gltf_status_t gltf_load_primitive(const cgltf_primitive *primitive, const cgltf_mesh *mesh, gltf_loader_state_t *state) {
+  const cgltf_data *data = state->data;
+  const gltf_scene_t *scene = state->scene;
+  if (!mesh || !state || !data || !scene || !scene->meshes ||
+    !data->meshes || mesh < data->meshes || mesh >= data->meshes+data->meshes_count ||
+    !primitive || !mesh->primitives || primitive < mesh->primitives || primitive >= mesh->primitives+mesh->primitives_count)
+    return GLTF_STATUS_ERROR;
+
+  const cgltf_accessor *positions = cgltf_find_accessor(
+    primitive, cgltf_attribute_type_position, 0);
+  const cgltf_accessor *normals = cgltf_find_accessor(
+    primitive, cgltf_attribute_type_normal, 0);
+  const cgltf_accessor *tangents = cgltf_find_accessor(
+    primitive, cgltf_attribute_type_tangent, 0);
+  const cgltf_accessor *texcoords = cgltf_find_accessor(
+    primitive, cgltf_attribute_type_texcoord, 0);
+
+  if (normals && normals->count < positions->count) return GLTF_STATUS_INVALID_DATA;
+  if (tangents && tangents->count < positions->count) return GLTF_STATUS_INVALID_DATA;
+  if (texcoords && texcoords->count < positions->count) return GLTF_STATUS_INVALID_DATA;
+
+  uint32_t base_vertex = state->vertex_offset;
+  for (cgltf_size v = 0; v < positions->count; v++) {
+    gltf_vertex_t *vertex = &scene->vertices[state->vertex_offset++];
+    if (!cgltf_accessor_read_float(positions, v, vertex->position, 3))
+      return GLTF_STATUS_ERROR;
+
+    if (normals)
+      if (!cgltf_accessor_read_float(normals, v, vertex->normal, 3))
+        return GLTF_STATUS_ERROR;
+
+    if (tangents)
+      if (!cgltf_accessor_read_float(tangents, v, vertex->tangent, 4))
+        return GLTF_STATUS_ERROR;
+
+    if (texcoords)
+      if (!cgltf_accessor_read_float(texcoords, v, vertex->texcoord, 2))
+        return GLTF_STATUS_ERROR;
+  }
+
+  gltf_primitive_t *dest = &scene->meshes[
+    mesh-data->meshes].primitives[primitive-mesh->primitives];
+  dest->index_offset = state->index_offset;
+  dest->index_count = (uint32_t)(primitive->indices ?
+    primitive->indices->count : positions->count);
+
+  for (uint32_t i = 0; i < dest->index_count; i++) {
+    uint32_t index = primitive->indices ?
+      (uint32_t)cgltf_accessor_read_index(primitive->indices, i) : i;
+    if (index >= positions->count) return GLTF_STATUS_INVALID_DATA;
+
+    scene->indices[state->index_offset++] = base_vertex + index;
+  }
+
+  dest->material_index = primitive->material ?
+    (uint32_t)(primitive->material-data->materials) : GLTF_INVALID_INDEX;
+
+  return GLTF_STATUS_SUCCESS;
+}
+
+gltf_status_t gltf_free_scene(const gltf_scene_t *scene) {
+  for (uint32_t m = 0; m < scene->mesh_count; m++)
+    gltf_free_mesh(&scene->meshes[m]);
+  for (uint32_t n = 0; n < scene->node_count; n++)
+    gltf_free_node(&scene->nodes[n]);
+  free(scene->vertices);
+  free(scene->indices);
+
+  return GLTF_STATUS_SUCCESS;
+}
+
+gltf_status_t gltf_free_node(const gltf_node_t *node) {
+  free(node->children);
+
+  return GLTF_STATUS_SUCCESS;
+}
+
+gltf_status_t gltf_free_mesh(const gltf_mesh_t *mesh) {
+  free(mesh->primitives);
+
+  return GLTF_STATUS_SUCCESS;
+}

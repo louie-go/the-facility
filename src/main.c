@@ -7,6 +7,7 @@
 #include "sokol_log.h"
 
 #include "camera.h"
+#include "gltf.h"
 
 #define TITLE_NAME "The Facility"
 
@@ -42,6 +43,22 @@ static void init_cb(void) {
   state.camera.speed = CAMERA_SPEED;
   state.camera.sensitivity = CAMERA_SENSITIVITY;
   state.camera.pitch_limit = glm_rad(CAMERA_PITCH_LIMIT_DEG);
+
+  cgltf_options options = {0};
+
+  cgltf_data *data = NULL;
+  const char path[] = BASE_DIR "assets/Sponza/glTF/Sponza.gltf";
+  cgltf_result result = cgltf_parse_file(&options, path, &data);
+  if (result != cgltf_result_success) return;
+
+  gltf_scene_loader_t loader = {
+    .cgltf_options = options,
+    .data = data,
+    .path = path,
+  };
+
+  gltf_scene_t scene = {0};
+  printf("result: %u\n", gltf_load_scene(&loader, &scene));
 }
 
 static void frame_cb(void) {
