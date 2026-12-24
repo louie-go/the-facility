@@ -39,14 +39,6 @@
 ///otherwise it can lead to errors.
 #define GLTF_DEFAULT_SCENE 0
 
-typedef uint8_t gltf_status_t;
-enum {
-  GLTF_STATUS_SUCCESS,
-  GLTF_STATUS_ERROR,
-  GLTF_STATUS_OUT_OF_MEMORY,
-  GLTF_STATUS_INVALID_DATA,
-};
-
 typedef struct {
   ///NOTE: The fourth channel (w) is tangent handedness,
   ///reconstructed in the geometry shader (see `shaders/geometry.glsl`).
@@ -65,16 +57,17 @@ typedef struct {
   uint32_t primitive_count;
 } gltf_mesh_t;
 
-typedef struct {
+typedef struct gltf_node_t {
   mat4 local_transform, world_transform;
-  uint32_t *children;
+  struct gltf_node_t *children;
   uint32_t children_count, mesh_index;
 } gltf_node_t;
 
 typedef struct {
   gltf_mesh_t *meshes;
-  ///NOTE: Only contains all nodes, not just root nodes
-  ///for easier use.
+  ///NOTE: Only contains root nodes for
+  ///simpler use for wrapping. A.K.A.
+  ///It's 2PM and I haven't slept for 24+ hours.
   gltf_node_t *nodes;
   gltf_vertex_t *vertices;
   uint32_t *indices;
@@ -83,7 +76,7 @@ typedef struct {
 } gltf_scene_t;
 
 typedef struct {
-  cgltf_options cgltf_options;
+  const cgltf_options *cgltf_options;
   cgltf_data *data;
   ///NOTE: Path of which `data` was retrieved.
   const char *path;
@@ -96,10 +89,17 @@ typedef struct {
     index_offset;
 } gltf_loader_state_t;
 
+typedef uint8_t gltf_status_t;
+enum {
+  GLTF_STATUS_SUCCESS,
+  GLTF_STATUS_ERROR,
+  GLTF_STATUS_OUT_OF_MEMORY,
+  GLTF_STATUS_INVALID_DATA,
+};
+
 gltf_status_t gltf_load_scene(const gltf_scene_loader_t *loader, gltf_scene_t *scene);
-gltf_status_t gltf_load_node(const cgltf_node *node, mat4 parent_transform, gltf_loader_state_t *state);
+gltf_status_t gltf_load_node(const cgltf_node *node, mat4 parent_transform, gltf_node_t *dest, gltf_loader_state_t *state);
 gltf_status_t gltf_load_mesh(const cgltf_mesh *mesh, gltf_loader_state_t *state);
 gltf_status_t gltf_load_primitive(const cgltf_primitive *primitive, const cgltf_mesh *mesh, gltf_loader_state_t *state);
 gltf_status_t gltf_free_scene(const gltf_scene_t *scene);
 gltf_status_t gltf_free_node(const gltf_node_t *node);
-gltf_status_t gltf_free_mesh(const gltf_mesh_t *mesh);
