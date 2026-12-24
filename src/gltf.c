@@ -1,5 +1,5 @@
 /*
-  src/gltf.h - A loader for the glTF2.0 model format.
+  src/gltf.c - A loader for the glTF2.0 model format.
                Used as an interchange format.
 
   IMPORTANT NOTES:
@@ -23,6 +23,7 @@
   TODOS:
   - Implement materials.
   - Implement lights.
+  - Implement shadow maps.
 */
 
 #include "gltf.h"
@@ -31,6 +32,18 @@
 
 #include "cglm/cglm.h"
 #include "cgltf.h"
+
+typedef struct {
+  const cgltf_data *data;
+  gltf_scene_t *scene;
+  uint32_t vertex_offset,
+    index_offset;
+} gltf_loader_state_t;
+
+static gltf_status_t gltf_load_node(const cgltf_node *node, mat4 parent_transform, gltf_node_t *dest, gltf_loader_state_t *state);
+static gltf_status_t gltf_load_mesh(const cgltf_mesh *mesh, gltf_loader_state_t *state);
+static gltf_status_t gltf_load_primitive(const cgltf_primitive *primitive, const cgltf_mesh *mesh, gltf_loader_state_t *state);
+static gltf_status_t gltf_free_node(const gltf_node_t *node);
 
 gltf_status_t gltf_load_scene(const gltf_scene_loader_t *loader, gltf_scene_t *scene) {
   if (!loader || !loader->data || !loader->path || !scene) return GLTF_STATUS_ERROR;
@@ -105,7 +118,7 @@ gltf_status_t gltf_load_scene(const gltf_scene_loader_t *loader, gltf_scene_t *s
   return GLTF_STATUS_SUCCESS;
 }
 
-gltf_status_t gltf_load_node(const cgltf_node *node, mat4 parent_transform, gltf_node_t *dest, gltf_loader_state_t *state) {
+static gltf_status_t gltf_load_node(const cgltf_node *node, mat4 parent_transform, gltf_node_t *dest, gltf_loader_state_t *state) {
   if (!state) return GLTF_STATUS_ERROR;
 
   const cgltf_data *data = state->data;
@@ -119,7 +132,7 @@ gltf_status_t gltf_load_node(const cgltf_node *node, mat4 parent_transform, gltf
 
   dest->children_count = (uint32_t)node->children_count;
 
-  if (node->children_count != 0) {
+  if (node->children_count > 0) {
     dest->children = calloc((size_t)node->children_count, sizeof(*dest->children));
     if (!dest->children) return GLTF_STATUS_OUT_OF_MEMORY;
   }
@@ -136,7 +149,7 @@ gltf_status_t gltf_load_node(const cgltf_node *node, mat4 parent_transform, gltf
   return GLTF_STATUS_SUCCESS;
 }
 
-gltf_status_t gltf_load_mesh(const cgltf_mesh *mesh, gltf_loader_state_t *state) {
+static gltf_status_t gltf_load_mesh(const cgltf_mesh *mesh, gltf_loader_state_t *state) {
   if (!state) return GLTF_STATUS_ERROR;
 
   const cgltf_data *data = state->data;
@@ -162,7 +175,7 @@ gltf_status_t gltf_load_mesh(const cgltf_mesh *mesh, gltf_loader_state_t *state)
   return GLTF_STATUS_SUCCESS;
 }
 
-gltf_status_t gltf_load_primitive(const cgltf_primitive *primitive, const cgltf_mesh *mesh, gltf_loader_state_t *state) {
+static gltf_status_t gltf_load_primitive(const cgltf_primitive *primitive, const cgltf_mesh *mesh, gltf_loader_state_t *state) {
   if (!state) return GLTF_STATUS_ERROR;
 
   const cgltf_data *data = state->data;
@@ -239,7 +252,7 @@ gltf_status_t gltf_free_scene(const gltf_scene_t *scene) {
   return GLTF_STATUS_SUCCESS;
 }
 
-gltf_status_t gltf_free_node(const gltf_node_t *node) {
+static gltf_status_t gltf_free_node(const gltf_node_t *node) {
   if (!node) return GLTF_STATUS_ERROR;
 
   for (uint32_t c = 0; c < node->children_count; c++) {

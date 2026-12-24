@@ -23,6 +23,7 @@
   TODOS:
   - Implement materials.
   - Implement lights.
+  - Implement shadow maps.
 */
 
 #pragma once
@@ -35,8 +36,7 @@
 
 #define GLTF_INVALID_INDEX UINT32_MAX
 ///NOTE: Default scene used when none was specified,
-///used for quick debugging. Set to `0` in release
-///otherwise it can lead to errors.
+///used for quick debugging.
 #define GLTF_DEFAULT_SCENE 0
 
 typedef struct {
@@ -82,13 +82,6 @@ typedef struct {
   const char *path;
 } gltf_scene_loader_t;
 
-typedef struct {
-  const cgltf_data *data;
-  gltf_scene_t *scene;
-  uint32_t vertex_offset,
-    index_offset;
-} gltf_loader_state_t;
-
 typedef uint8_t gltf_status_t;
 enum {
   GLTF_STATUS_SUCCESS,
@@ -98,8 +91,4 @@ enum {
 };
 
 gltf_status_t gltf_load_scene(const gltf_scene_loader_t *loader, gltf_scene_t *scene);
-gltf_status_t gltf_load_node(const cgltf_node *node, mat4 parent_transform, gltf_node_t *dest, gltf_loader_state_t *state);
-gltf_status_t gltf_load_mesh(const cgltf_mesh *mesh, gltf_loader_state_t *state);
-gltf_status_t gltf_load_primitive(const cgltf_primitive *primitive, const cgltf_mesh *mesh, gltf_loader_state_t *state);
 gltf_status_t gltf_free_scene(const gltf_scene_t *scene);
-gltf_status_t gltf_free_node(const gltf_node_t *node);

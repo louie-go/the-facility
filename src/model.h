@@ -28,7 +28,7 @@ typedef struct {
 
 typedef struct {
   mat4 local_transform, world_transform;
-  uint32_t *children;
+  uint32_t *children_indices;
   uint32_t children_count, mesh_index;
   bool dirty_world_transform;
 } model_node_t;
@@ -48,6 +48,7 @@ typedef uint8_t model_status_t;
 enum {
   MODEL_STATUS_SUCCESS,
   MODEL_STATUS_ERROR,
+  MODEL_STATUS_OUT_OF_MEMORY,
 };
 
 model_status_t model_load_gltf(const char *path, const cgltf_options *options, model_t *model);

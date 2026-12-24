@@ -10,6 +10,8 @@
 #include "gltf.h"
 #include "model.h"
 
+#include "geometry.glsl.h"
+
 #define TITLE_NAME "The Facility"
 
 #define CAMERA_FOV_DEG 90
@@ -29,6 +31,10 @@ sapp_desc sokol_main(int argc, char **argv);
 
 static struct {
   perspective_camera_t camera;
+  model_t model;
+
+  sg_shader shader;
+  sg_pipeline pipeline;
 } state = {0};
 
 static void init_cb(void) {
@@ -44,21 +50,59 @@ static void init_cb(void) {
   state.camera.speed = CAMERA_SPEED;
   state.camera.sensitivity = CAMERA_SENSITIVITY;
   state.camera.pitch_limit = glm_rad(CAMERA_PITCH_LIMIT_DEG);
+
+  cgltf_options options = {0};
+  model_load_gltf(BASE_DIR "assets/vocaloid-official-miku-and-teto-models/source/Untitled.glb", &options, &state.model);
+
+  state.shader = sg_make_shader(geometry_shader_desc(
+    sg_query_backend()));
+  state.pipeline = sg_make_pipeline(&(sg_pipeline_desc){
+    .shader = state.shader,
+    .primitive_type = SG_PRIMITIVETYPE_TRIANGLES,
+    .index_type = SG_INDEXTYPE_UINT32,
+    .face_winding = SG_FACEWINDING_CCW,
+    .cull_mode = SG_CULLMODE_BACK,
+    .layout = {
+      .buffers[0] = { .stride = sizeof(model_vertex_t) },
+      .attrs = {
+        [ATTR_geometry_in_position] = { .format = SG_VERTEXFORMAT_FLOAT3, .offset = offsetof(model_vertex_t, position) },
+        [ATTR_geometry_in_normal] = { .format = SG_VERTEXFORMAT_FLOAT3, .offset = offsetof(model_vertex_t, normal) },
+        [ATTR_geometry_in_tangent] = { .format = SG_VERTEXFORMAT_FLOAT4, .offset = offsetof(model_vertex_t, tangent) },
+        [ATTR_geometry_in_texcoord] = { .format = SG_VERTEXFORMAT_FLOAT2, .offset = offsetof(model_vertex_t, texcoord) },
+      },
+    },
+    .depth = {
+      .compare = SG_COMPAREFUNC_LESS_EQUAL,
+      .write_enabled = true,
+    },
+  });
 }
 
 static void frame_cb(void) {
-  double delta_time = sapp_frame_duration();
-  perspective_camera_update((float)delta_time, &state.camera);
+  double frame_time = sapp_frame_duration();
+  perspective_camera_update((float)frame_time, &state.camera);
+
+  sg_begin_pass(&(sg_pass){ .swapchain = sglue_swapchain() });
+  sg_apply_pipeline(state.pipeline);
+  geometry_camera_params_t geometry_camera_params = {0};
+  perspective_camera_matrix(&state.camera, (mat4 *)geometry_camera_params.camera);
+  sg_apply_uniforms(UB_geometry_camera_params, &SG_RANGE(geometry_camera_params));
+  model_draw(&state.model, NULL);
+  sg_end_pass();
+  sg_commit();
 
   char title[128];
   snprintf(title, sizeof(title),
     "%s (%.3f ms)",
-    TITLE_NAME, 1000.0f*delta_time);
+    TITLE_NAME, 1000.0f*frame_time);
 
   sapp_set_window_title(title);
 }
 
 static void cleanup_cb(void) {
+  model_free(&state.model);
+  sg_destroy_shader(state.shader);
+  sg_destroy_pipeline(state.pipeline);
   sg_shutdown();
 }
 
